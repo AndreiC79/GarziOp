@@ -1191,6 +1191,28 @@ textarea {
 .intervention-card.my-intervention { border-left:5px solid #278272; background:#edf8f3; }
 .scheduling-person details summary { cursor:pointer; color:#246d83; font-size:12px; }
 .scheduling-person details small { display:block; white-space:normal; }
+
+.highlight-trigger,
+.queue-highlight-trigger {
+    font-family: inherit;
+    font-size: inherit;
+    border: 0;
+    cursor: pointer;
+}
+.highlight-trigger:hover,
+.queue-highlight-trigger:hover { text-decoration: underline; }
+.highlight-trigger:focus-visible,
+.queue-highlight-trigger:focus-visible { outline: 2px solid #166979; outline-offset: 2px; }
+.tag.highlight-trigger.active,
+.pill.highlight-trigger.active { background: #176f81; color: #fff; }
+.queue-highlight-trigger { padding: 0; background: transparent; color: inherit; text-align: left; }
+.queue-highlight-trigger.active { color: #125f70; font-weight: 800; text-decoration: underline; }
+.intervention-card.filter-dimmed,
+.scheduling-row.filter-dimmed { opacity: .42; }
+.intervention-card.filter-match-type,
+.scheduling-row.filter-match-type { background: #fff1d2 !important; border-color: #da9b30 !important; box-shadow: inset 5px 0 0 #d18a1b !important; }
+.intervention-card.filter-match-doctor,
+.scheduling-row.filter-match-doctor { background: #dff4ef !important; border-color: #31917d !important; box-shadow: inset 5px 0 0 #25806f !important; }
 .my-operations-list { gap: .55rem; }
 .my-operation-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(130px, 2fr) minmax(100px, 1.4fr) auto; align-items: center; gap: .65rem; padding: .7rem .85rem; border: 1px solid #d5e0e5; border-left: 6px solid #64869a; border-radius: 12px; background: #f7fafb; }
 .my-operation-row strong { color: #17364b; }

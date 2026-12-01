@@ -3,11 +3,13 @@
 declare(strict_types=1);
 
 const APP_RELEASE = [
-    'version' => '2026.12.01.7.14.1',
-    'release' => 'V7.14.1',
+    'version' => '2026.12.01.7.14.2',
+    'release' => 'V7.14.2',
     'released_at' => '2026-12-01',
-    'summary' => 'Corectie aprobare EXTRA pentru administratori si totaluri incluzand operatiile nerepartizate.',
+    'summary' => 'Evidentiere operatii dupa tip sau medic in Programul operator.',
     'changes' => [
+        'In Programul operator, selectarea tipului operatiei sau a medicului evidentiaza operatiile potrivite, inclusiv cele nerepartizate.',
+        'Selectia se dezactiveaza la apasarea in alta parte, fara sa afecteze editarea si mutarea operatiilor.',
         'Administratorul platformei si Superuser pot aproba operatii EXTRA, pe langa conturile medicale desemnate.',
         'Numaratoarea zilei include operatiile de pe sali si cele aflate in lista De repartizat.',
         'Notificarile vechi indica explicit daca operatia a fost deja aprobata, refuzata sau stearsa.',

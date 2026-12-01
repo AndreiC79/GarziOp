@@ -30,6 +30,8 @@ const state = {
     selectedDate: initialDate,
     currentYear: Number(initialDate.slice(0, 4)),
     currentMonth: Number(initialDate.slice(5, 7)) - 1,
+    operationTypeFilter: "",
+    doctorFilter: "",
     exportMode: "day",
     exportFormat: "pdf"
 };
@@ -147,6 +149,7 @@ function bindTopbarActions() {
     elements.exportBtn.addEventListener("click", openExportModal);
     elements.overviewBtn.addEventListener("click", openOverviewWindow);
     elements.modalOverlay.addEventListener("click", closeModal);
+    document.addEventListener("click", handleOperationHighlightClick);
 }
 
 function populateSelectors() {
@@ -328,6 +331,7 @@ function renderAll() {
     renderCalendar();
     renderStats();
     renderRooms();
+    applyOperationHighlights();
 }
 
 function renderCalendar() {
@@ -416,8 +420,8 @@ function renderStats() {
     elements.scheduleTitle.textContent = `Programarea pentru ${formatFriendlyDate(state.selectedDate)}`;
     elements.statTotal.textContent = String(total);
     renderTagCollection(elements.statRooms, roomCounts, "Nu există intervenții pe săli.");
-    renderTagCollection(elements.statTypes, typeCounts, "Nu există tipuri de operații în această zi.");
-    renderTagCollection(elements.statDoctors, doctorCounts, "Nu există medici alocați în această zi.");
+    renderTagCollection(elements.statTypes, typeCounts, "Nu există tipuri de operații în această zi.", "operationType");
+    renderTagCollection(elements.statDoctors, doctorCounts, "Nu există medici alocați în această zi.", "doctor");
     renderGuardCollection(elements.statGuards, guards, "Nu exista garda importata in aceasta zi.");
 
     elements.statBlockedRooms.innerHTML = blockedRooms.length
@@ -425,13 +429,51 @@ function renderStats() {
         : `<div class="inline-note">Nu există săli blocate în ziua selectată.</div>`;
 }
 
-function renderTagCollection(container, dataMap, emptyText) {
+function renderTagCollection(container, dataMap, emptyText, highlightKind = "") {
     const entries = Object.entries(dataMap).filter(([, value]) => value > 0);
     if (entries.length === 0) {
         container.innerHTML = `<div class="inline-note">${escapeHtml(emptyText)}</div>`;
         return;
     }
-    container.innerHTML = entries.map(([key, value]) => `<span class="tag">${escapeHtml(key)}: ${value}</span>`).join("");
+    const attribute = highlightKind === "doctor" ? "data-highlight-doctor" : "data-highlight-operation-type";
+    container.innerHTML = entries.map(([key, value]) => highlightKind
+        ? `<button type="button" class="tag highlight-trigger" ${attribute}="${escapeAttribute(key)}" aria-pressed="false">${escapeHtml(key)}: ${value}</button>`
+        : `<span class="tag">${escapeHtml(key)}: ${value}</span>`).join("");
+}
+
+function handleOperationHighlightClick(event) {
+    const trigger = event.target.closest("[data-highlight-operation-type], [data-highlight-doctor]");
+    if (trigger) {
+        const type = trigger.dataset.highlightOperationType;
+        const doctor = trigger.dataset.highlightDoctor;
+        state.operationTypeFilter = type !== undefined && state.operationTypeFilter !== type ? type : "";
+        state.doctorFilter = doctor !== undefined && state.doctorFilter !== doctor ? doctor : "";
+    } else if (state.operationTypeFilter || state.doctorFilter) {
+        state.operationTypeFilter = "";
+        state.doctorFilter = "";
+    } else {
+        return;
+    }
+    applyOperationHighlights();
+}
+
+function applyOperationHighlights() {
+    const active = Boolean(state.operationTypeFilter || state.doctorFilter);
+    document.querySelectorAll("#roomsContainer .intervention-card, #schedulingQueues .scheduling-row").forEach((card) => {
+        const matches = state.operationTypeFilter
+            ? card.dataset.operationType === state.operationTypeFilter
+            : card.dataset.doctorName === state.doctorFilter;
+        card.classList.toggle("filter-match-type", active && matches && Boolean(state.operationTypeFilter));
+        card.classList.toggle("filter-match-doctor", active && matches && Boolean(state.doctorFilter));
+        card.classList.toggle("filter-dimmed", active && !matches);
+    });
+    document.querySelectorAll("[data-highlight-operation-type], [data-highlight-doctor]").forEach((button) => {
+        const selected = button.dataset.highlightOperationType !== undefined
+            ? Boolean(state.operationTypeFilter && button.dataset.highlightOperationType === state.operationTypeFilter)
+            : Boolean(state.doctorFilter && button.dataset.highlightDoctor === state.doctorFilter);
+        button.classList.toggle("active", selected);
+        button.setAttribute("aria-pressed", String(selected));
+    });
 }
 
 function renderGuardCollection(container, assignments, emptyText) {
@@ -511,6 +553,8 @@ function renderRooms() {
                 const index = roomState.interventions.indexOf(item);
                 const interventionNode = interventionTemplate.content.cloneNode(true);
                 const article = interventionNode.querySelector(".intervention-card");
+                article.dataset.operationType = item.operationType || "";
+                article.dataset.doctorName = item.doctor || "";
                 if (item.doctorId === state.capabilities.currentPersonId) {
                     article.classList.add("my-intervention");
                 }
@@ -527,8 +571,8 @@ function renderRooms() {
                 interventionNode.querySelector(".intervention-order").textContent = `#${index + 1}`;
 
                 const metaItems = [
-                    `<span class="pill">${escapeHtml(item.operationType || "Tip nedefinit")}</span>`,
-                    `<span class="pill">${escapeHtml(item.doctor || "Medic nealocat")}</span>`
+                    `<button type="button" class="pill highlight-trigger" data-highlight-operation-type="${escapeAttribute(item.operationType || "")}" aria-pressed="false">${escapeHtml(item.operationType || "Tip nedefinit")}</button>`,
+                    `<button type="button" class="pill highlight-trigger" data-highlight-doctor="${escapeAttribute(item.doctor || "")}" aria-pressed="false">${escapeHtml(item.doctor || "Medic nealocat")}</button>`
                 ];
                 if (item.extra) {
                     metaItems.push(`<span class="pill pill-extra">${escapeHtml(item.approvalLabel || "EXTRA")}</span>`);
@@ -677,9 +721,9 @@ function schedulingQueueCard(item, index, isExtra) {
         ? `<div class="room-choice" aria-label="Repartizează pe sală">${ROOM_NAMES.map((room) => `<button type="button" class="secondary-btn" data-assign-room="${room}" data-intervention-id="${item.id}">${room}</button>`).join("")}</div>`
         : "";
     return `
-        <article class="scheduling-row${isExtra ? " is-extra" : ""}${isExtra && item.approvalState !== "approved" ? " approval-pending" : ""}${item.doctorId === state.capabilities.currentPersonId ? " my-intervention" : ""}">
+        <article class="scheduling-row${isExtra ? " is-extra" : ""}${isExtra && item.approvalState !== "approved" ? " approval-pending" : ""}${item.doctorId === state.capabilities.currentPersonId ? " my-intervention" : ""}" data-operation-type="${escapeAttribute(item.operationType || "")}" data-doctor-name="${escapeAttribute(item.doctor || "")}">
             <span class="seniority-number">${index + 1}</span>
-            <div class="scheduling-person"><strong>${escapeHtml(item.patientName)}</strong><span>${escapeHtml(item.operationType || "Tip nespecificat")} · ${escapeHtml(item.doctor)}</span>${item.diagnostic || item.customNotes ? `<details><summary>Diagnostic și observații</summary><small>${escapeHtml(item.diagnostic || "")}</small><small>${escapeHtml(item.customNotes || "")}</small></details>` : ""}</div>
+            <div class="scheduling-person"><strong>${escapeHtml(item.patientName)}</strong><span><button type="button" class="queue-highlight-trigger" data-highlight-operation-type="${escapeAttribute(item.operationType || "")}" aria-pressed="false">${escapeHtml(item.operationType || "Tip nespecificat")}</button> · <button type="button" class="queue-highlight-trigger" data-highlight-doctor="${escapeAttribute(item.doctor || "")}" aria-pressed="false">${escapeHtml(item.doctor || "Medic nealocat")}</button></span>${item.diagnostic || item.customNotes ? `<details><summary>Diagnostic și observații</summary><small>${escapeHtml(item.diagnostic || "")}</small><small>${escapeHtml(item.customNotes || "")}</small></details>` : ""}</div>
             <div class="scheduling-time"><span>Programată la</span><strong>${escapeHtml(formatDateTime(item.createdAt))}</strong></div>
             ${isExtra ? `<span class="extra-badge">${escapeHtml(item.approvalLabel || "EXTRA")}</span>${roomButtons}` : roomButtons}
             ${canEdit ? `<div class="queue-actions"><button type="button" class="ghost-btn" data-edit-request="${item.id}">Editează</button><button type="button" class="danger-btn" data-delete-request="${item.id}">Șterge</button></div>` : ""}
