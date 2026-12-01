@@ -1,0 +1,14 @@
+ACTUALIZARE CUMULATIVA V7.14.2 - 01.12.2026
+
+Aceasta arhiva include codul complet al aplicatiei si toate modificarile V7.14.0, V7.14.1 si V7.14.2. Se instaleaza peste aplicatia existenta, nu intr-un subdirector nou.
+
+1. Faceti backup al fisierelor si bazei de date de pe site.
+2. Dezarhivati ZIP-ul pe calculator. Incarcati prin FTP continutul directoarelor app si public peste directoarele corespunzatoare din instalarea existenta, pastrand aceeasi structura. Incarcati si storage/security/.htaccess.
+3. NU suprascrieti config/config.php si NU stergeti sau inlocuiti datele existente din storage (config, security, backups, imports, exports, reports, logs). Acestea nu sunt incluse in arhiva.
+4. NU importati SQL. Structura bazei de date nu se modifica. Conturile si operatiile de test din laborator nu sunt incluse.
+5. Reincarcati fortat pagina in browser, apoi verificati versiunea 2026.12.01.7.14.2 in aplicatie. In Program operator, apasati un tip de operatie sau un nume de medic: operatiile potrivite trebuie sa fie evidentiate, inclusiv in lista De repartizat. Apasati in afara pentru a anula selectia.
+6. Verificati si corectiile V7.14.1: un cont Administrator platforma sau Superuser poate aproba operatii EXTRA active, iar avertismentele de capacitate includ operatiile nerepartizate.
+
+Configurarea MCP, daca este folosita, ramane in config/config.php de pe server. Nu puneti parole sau tokenuri in arhiva. Aplicatia trebuie sa aiba drept de scriere in storage/config si storage/security pentru configuratiile operationale si OAuth.
+
+Arhiva nu contine date medicale, fisiere locale de configurare, backupuri sau migrari SQL. Daca instalarea online este mai veche decat V7.14.0, testati mai intai intr-o copie/staging.
