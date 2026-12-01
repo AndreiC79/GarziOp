@@ -716,7 +716,7 @@ function operationCategoryClass(type) {
     return "category-other";
 }
 
-async function confirmOperationCapacity(date, type, previousType = "") {
+async function confirmOperationCapacity(date, type, previousType = "", previousUnassigned = false) {
     const category = operationCategoryClass(type);
     const key = category === "category-cesarean" ? "cesarean" : ["category-laparoscopy", "category-open"].includes(category) ? "major" : "";
     if (!key) return true;
@@ -724,8 +724,10 @@ async function confirmOperationCapacity(date, type, previousType = "") {
     const result = await response.json();
     if (!response.ok || !result.success) throw new Error(result.message || "Nu am putut verifica încărcarea zilei.");
     const current = Number(result.data.counts[key] || 0) - (previousType && operationCategoryClass(previousType) === category ? 1 : 0);
+    const pending = Number(result.data.unassigned?.[key] || 0) - (previousUnassigned && previousType && operationCategoryClass(previousType) === category ? 1 : 0);
+    const assigned = current - pending;
     const limit = Number(result.data.limits[key]);
-    return current < limit || window.confirm(`Atenție: sunt deja ${current} ${key === "cesarean" ? "cezariene" : "operații mari"} programate pe ${formatFriendlyDate(date)} (prag ${limit}). Continui programarea?`);
+    return current < limit || window.confirm(`Atenție: sunt deja ${current} ${key === "cesarean" ? "cezariene" : "operații mari"} programate pe ${formatFriendlyDate(date)} (${assigned} pe săli + ${pending} de repartizat; prag ${limit}). Continui programarea?`);
 }
 
 function openPatientSearchModal() {
@@ -886,16 +888,7 @@ function openSurgeryRequestModal(item = null) {
             return;
         }
         try {
-            const category = operationCategoryClass(payload.intervention.operationType);
-            const key = category === "category-cesarean" ? "cesarean" : ["category-laparoscopy", "category-open"].includes(category) ? "major" : "";
-            if (key) {
-                const warningResponse = await fetch(`${API_URL}?action=warningCounts&date=${encodeURIComponent(date)}`, { cache: "no-store" });
-                const warning = await warningResponse.json();
-                if (!warningResponse.ok || !warning.success) throw new Error(warning.message || "Nu am putut verifica încărcarea zilei.");
-                const current = Number(warning.data.counts[key] || 0) - (isEdit && item?.operationType && operationCategoryClass(item.operationType) === category && state.selectedDate === date ? 1 : 0);
-                const limit = Number(warning.data.limits[key]);
-                if (current >= limit && !window.confirm(`Atenție: sunt deja ${current} ${key === "cesarean" ? "cezariene" : "operații mari"} programate pe ${formatFriendlyDate(date)} (prag ${limit}). Continui programarea?`)) return;
-            }
+            if (!await confirmOperationCapacity(date, payload.intervention.operationType, isEdit && state.selectedDate === date ? item?.operationType : "", isEdit && !item?.displayOrder)) return;
             const result = await apiMutation(
                 isEdit ? "editSurgeryRequest" : "addSurgeryRequest",
                 payload,

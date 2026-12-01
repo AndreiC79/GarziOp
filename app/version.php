@@ -3,11 +3,14 @@
 declare(strict_types=1);
 
 const APP_RELEASE = [
-    'version' => '2026.12.01.7.14.0',
-    'release' => 'V7.14.0',
+    'version' => '2026.12.01.7.14.1',
+    'release' => 'V7.14.1',
     'released_at' => '2026-12-01',
-    'summary' => 'Conectare MCP securizata, programator compact si aprobari EXTRA multiple.',
+    'summary' => 'Corectie aprobare EXTRA pentru administratori si totaluri incluzand operatiile nerepartizate.',
     'changes' => [
+        'Administratorul platformei si Superuser pot aproba operatii EXTRA, pe langa conturile medicale desemnate.',
+        'Numaratoarea zilei include operatiile de pe sali si cele aflate in lista De repartizat.',
+        'Notificarile vechi indica explicit daca operatia a fost deja aprobata, refuzata sau stearsa.',
         'Aprobarea mai multor operatii EXTRA selectate se face fara inchiderea listei de notificari.',
         'Lista Operatiile mele este ordonata dupa data si marcata pe categorii; overview evidentiaza operatiile proprii.',
         'Avertismente configurabile la 10 cezariene sau 5 operatii mari pe zi, fara modificari SQL.',

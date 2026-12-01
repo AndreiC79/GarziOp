@@ -687,3 +687,4 @@
     .action-visual, .operation-visual, .help-faq { grid-template-columns: 1fr; }
     .help-form-title, .operation-visual button { grid-column: auto; }
 }
+.notification-decision-status { display: block; margin: 7px 0; color: #885346; font-weight: 700; }

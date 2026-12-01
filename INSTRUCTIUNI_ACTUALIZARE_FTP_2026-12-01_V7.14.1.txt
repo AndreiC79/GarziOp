@@ -1,0 +1,10 @@
+CORECTIE V7.14.1 - PESTE V7.14.0
+
+1. Faceti o copie de siguranta a fisierelor si bazei de date.
+2. Dezarhivati ZIP-ul si incarcati prin FTP continutul directoarelor app si public peste aceleasi directoare din instalarea existenta. Nu creati un subdirector V7.14.1 pe server.
+3. Nu suprascrieti config/config.php sau directoarele cu date din storage. Acest pachet nu le contine. Nu importati SQL; structura bazei de date nu se modifica.
+4. Verificati versiunea 2026.12.01.7.14.1 in aplicatie si reincarcati pagina pentru a goli cache-ul browserului.
+5. Cu un cont Administrator platforma sau Superuser, deschideti Notificari. O operatie EXTRA care inca asteapta decizia trebuie sa arate bifa, Aproba si Nu aproba. O notificare pentru o operatie deja decisa sau stearsa nu mai poate fi aprobata si va indica motivul.
+6. La avertismentul privind numarul de cezariene sau operatii mari, totalul include si programarile din lista De repartizat. In Overview, antetul si totalul zilei includ aceleasi operatii; fiecare sala continua sa indice doar operatiile alocate ei.
+
+Aceasta corectie nu creeaza conturi, nu importa date si nu modifica permisiunile din SQL. Se adauga numai regula de acces pentru rolurile de administrator existente.

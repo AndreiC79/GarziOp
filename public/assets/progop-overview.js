@@ -183,6 +183,7 @@ function renderOverview() {
     let completed = 0;
     let extra = 0;
     let blocked = 0;
+    let unassigned = 0;
     const operationTypes = new Map();
 
     dates.forEach((date) => {
@@ -207,12 +208,19 @@ function renderOverview() {
                 operationTypes.set(operationType, (operationTypes.get(operationType) || 0) + 1);
             });
         });
+        [...(day?.pendingInterventions || []), ...(day?.extraInterventions || [])].forEach((item) => {
+            total += 1;
+            unassigned += 1;
+            if (item.extra) extra += 1;
+            const operationType = String(item.operationType || "Nespecificată").trim();
+            operationTypes.set(operationType, (operationTypes.get(operationType) || 0) + 1);
+        });
     });
 
     const progressPercent = total ? Math.round((completed / total) * 100) : 0;
     applyDisplayDensity(days, dates);
     renderDailyStatus(progressPercent, total, completed, extra);
-    renderHeroOperationStats(operationTypes, extra, blocked);
+    renderHeroOperationStats(operationTypes, extra, blocked, unassigned);
 
     el.overviewDays.innerHTML = dates.map((date) => renderDayPanel(date, days[date])).join("");
     bindCheckboxes();
@@ -235,13 +243,14 @@ function applyDisplayDensity(days, dates) {
     document.body.dataset.busiestRoom = String(busiestRoom);
 }
 
-function renderHeroOperationStats(operationTypes, extra, blocked) {
+function renderHeroOperationStats(operationTypes, extra, blocked, unassigned) {
     const typeStats = [...operationTypes.entries()]
         .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0], "ro"))
         .map(([name, count]) => DASHBOARD_VIEW === "modern"
             ? `<button type="button" class="hero-stat-filter ${state.operationTypeFilter === name ? "active" : ""}" data-highlight-operation-type="${escapeHtml(name)}"><b>${escapeHtml(name)}</b> ${count}</button>`
             : `<span><b>${escapeHtml(name)}</b> ${count}</span>`);
     const operationalStats = [
+        `<span><b>De repartizat</b> ${unassigned}</span>`,
         `<span class="extra"><b>EXTRA</b> ${extra}</span>`,
         `<span class="blocked"><b>Săli blocate</b> ${blocked}</span>`
     ];
@@ -284,7 +293,7 @@ function renderDayPanel(date, day) {
             <div class="day-header">
                 <div>
                     <h2>${escapeHtml(formatFriendlyDate(date))}</h2>
-                    <p class="intervention-submeta">${daySummary.completed} din ${daySummary.total} efectuate</p>
+                    <p class="intervention-submeta">${daySummary.completed} din ${daySummary.total} efectuate${daySummary.unassigned ? ` · ${daySummary.unassigned} de repartizat` : ""}</p>
                 </div>
                 <div class="day-progress">${daySummary.percent}%</div>
             </div>
@@ -670,6 +679,7 @@ async function mutateOverview(payload) {
 function summarizeDay(day) {
     let total = 0;
     let completed = 0;
+    const unassigned = (day?.pendingInterventions?.length || 0) + (day?.extraInterventions?.length || 0);
     ROOM_NAMES.forEach((room) => {
         const roomState = day?.rooms?.[room];
         if (!roomState) {
@@ -679,9 +689,10 @@ function summarizeDay(day) {
         completed += roomState.interventions.filter((item) => item.completed).length;
     });
     return {
-        total,
+        total: total + unassigned,
+        unassigned,
         completed,
-        percent: total ? Math.round((completed / total) * 100) : 0
+        percent: total + unassigned ? Math.round((completed / (total + unassigned)) * 100) : 0
     };
 }
 

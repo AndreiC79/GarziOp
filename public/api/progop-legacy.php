@@ -85,11 +85,18 @@ function legacyMyOperations(PDO $db): never
 
 function legacyWarningCounts(PDO $db, string $date): never
 {
-    $query = $db->prepare('SELECT ot.name,COUNT(*) total FROM operations o JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_date=? AND o.status NOT IN ("deleted","cancelled") GROUP BY ot.name');
+    $query = $db->prepare('SELECT ot.name,COUNT(*) total,SUM(o.display_order=0) unassigned FROM operations o JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_date=? AND o.status NOT IN ("deleted","cancelled") GROUP BY ot.name');
     $query->execute([$date]);
     $counts = ['cesarean'=>0,'major'=>0];
-    foreach ($query as $row) { $category=OperationWarnings::category((string)$row['name']); if ($category !== '') $counts[$category] += (int)$row['total']; }
-    legacySuccess(['counts'=>$counts,'limits'=>OperationWarnings::limits()]);
+    $unassigned = ['cesarean'=>0,'major'=>0];
+    foreach ($query as $row) {
+        $category = OperationWarnings::category((string)$row['name']);
+        if ($category !== '') {
+            $counts[$category] += (int)$row['total'];
+            $unassigned[$category] += (int)$row['unassigned'];
+        }
+    }
+    legacySuccess(['counts'=>$counts,'unassigned'=>$unassigned,'limits'=>OperationWarnings::limits()]);
 }
 
 function legacySearchPatients(PDO $db, string $query): never
@@ -171,7 +178,7 @@ function legacyPayload(PDO $db, array $months): array
 
 function legacyCapabilities(): array
 {
-    global $apiPermissions, $apiUser;
+    global $apiPermissions, $apiUser, $db;
     $canCreate = in_array('progop.create', $apiPermissions, true) || in_array('progop.manage_all', $apiPermissions, true);
     return [
         'currentUserId' => (int)$apiUser['id'],
@@ -183,7 +190,7 @@ function legacyCapabilities(): array
         'canAssignRooms' => legacyCanAssignRooms(),
         'canManageSettings' => in_array('progop.manage_settings', $apiPermissions, true),
         'canScheduleOwn' => $canCreate && !empty($apiUser['person_id']) && (string)($apiUser['specialty'] ?? '') === 'OG',
-        'canReviewExtra' => in_array(strtolower((string)$apiUser['username']), ['cucu.andrei', 'traian.maier'], true),
+        'canReviewExtra' => ExtraApprovalPolicy::canReview($db, (int)$apiUser['id'], (string)$apiUser['username']),
         'currentIsResident' => legacyCurrentUserIsResident(),
         'isOperatingRoomDashboard' => legacyCurrentUserHasRole('operating_room_dashboard'),
         'isSuperAdmin' => legacyCurrentUserHasRole('super_admin'),
@@ -726,8 +733,8 @@ function legacyReviewExtraOperation(PDO $db, array $input): never
 {
     global $apiUser;
     $username = strtolower((string)($apiUser['username'] ?? ''));
-    if (!in_array($username, ['cucu.andrei', 'traian.maier'], true)) {
-        legacyError('Doar directorii medicali desemnati pot aproba operatiile EXTRA.', 403);
+    if (!ExtraApprovalPolicy::canReview($db, (int)$apiUser['id'], $username)) {
+        legacyError('Nu ai dreptul de aprobare a operatiilor EXTRA.', 403);
     }
     $operationId = (int)($input['operationId'] ?? 0);
     $approved = !empty($input['approved']);
@@ -735,13 +742,14 @@ function legacyReviewExtraOperation(PDO $db, array $input): never
     if (!$approved && $rejectionReason === '') throw new DomainException('Motivul refuzului este obligatoriu.');
     $statement = $db->prepare(
         'SELECT o.*,p.display_name doctor_name FROM operations o JOIN people p ON p.id=o.scheduled_doctor_id
-         WHERE o.id=:id AND o.status<>"deleted" AND o.is_extra=1'
+         WHERE o.id=:id AND o.status NOT IN ("deleted","cancelled") AND o.is_extra=1'
     );
     $statement->execute(['id'=>$operationId]);
     $operation = $statement->fetch();
     if (!$operation) throw new DomainException('Operatia EXTRA nu a fost gasita.');
 
     $meta = legacyExtraApprovalMeta(true, (string)($operation['extra_reason'] ?? ''));
+    if ($meta['state'] !== 'pending') throw new DomainException('Operatia EXTRA a primit deja o decizie. Reincarca notificarile.');
     $state = $approved ? 'approved' : 'rejected';
     $reason = legacyExtraApprovalReason($state, $approved ? ($meta['reason'] ?: 'Programare in saptamana curenta') : $rejectionReason);
     $db->prepare('UPDATE operations SET extra_reason=:reason WHERE id=:id')->execute(['reason'=>$reason,'id'=>$operationId]);
@@ -918,7 +926,7 @@ function legacyRequestExtraApproval(PDO $db, int $operationId, string $date, str
     $doctor = $db->prepare('SELECT display_name FROM people WHERE id=:id');
     $doctor->execute(['id'=>$doctorId]);
     $doctorName = (string)($doctor->fetchColumn() ?: 'medic nespecificat');
-    $reviewers = $db->query('SELECT id FROM users WHERE status="active" AND username IN ("cucu.andrei","traian.maier")')->fetchAll(PDO::FETCH_COLUMN);
+    $reviewers = $db->query('SELECT DISTINCT u.id FROM users u WHERE u.status="active" AND (u.username IN ("cucu.andrei","traian.maier") OR EXISTS (SELECT 1 FROM user_roles ur JOIN roles r ON r.id=ur.role_id WHERE ur.user_id=u.id AND r.code IN ("platform_admin","super_admin")))')->fetchAll(PDO::FETCH_COLUMN);
     $message = sprintf('Operatia EXTRA pentru %s, medic %s, din %s, a fost adaugata de %s si asteapta decizia.',
         $patient, $doctorName, (new DateTimeImmutable($date))->format('d.m.Y'), (string)($apiUser['display_name'] ?? $apiUser['username']));
     $insert = $db->prepare('INSERT INTO notifications(user_id,notification_type,title,message,entity_type,entity_id) VALUES(:user_id,"extra_approval_request","Operatie EXTRA de aprobat",:message,"operation",:entity_id)');

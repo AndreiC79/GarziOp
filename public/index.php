@@ -221,15 +221,15 @@ function loadSummary(PDO $db, array $user, array $permissions): array
 
     $statement = $db->prepare(
         'SELECT n.id,n.notification_type,n.title,n.message,n.entity_type,n.entity_id,n.read_at,n.created_at,
-                o.scheduled_date,o.patient_name,o.diagnostic,ot.name operation_type,p.display_name doctor_name,
-                CASE WHEN n.notification_type="extra_approval_request" AND LEFT(COALESCE(o.extra_reason,""),17)="[[EXTRA_PENDING]]" AND o.status<>"deleted" THEN 1 ELSE 0 END can_review
+                o.scheduled_date,o.patient_name,o.diagnostic,o.extra_reason,o.status operation_status,ot.name operation_type,p.display_name doctor_name,
+                CASE WHEN n.notification_type="extra_approval_request" AND LEFT(COALESCE(o.extra_reason,""),17)="[[EXTRA_PENDING]]" AND o.status NOT IN ("deleted","cancelled") THEN 1 ELSE 0 END can_review
          FROM notifications n LEFT JOIN operations o ON n.entity_type="operation" AND o.id=n.entity_id
          LEFT JOIN operation_types ot ON ot.id=o.operation_type_id LEFT JOIN people p ON p.id=o.scheduled_doctor_id
          WHERE n.user_id=:user_id ORDER BY n.created_at DESC,n.id DESC LIMIT 30'
     );
     $statement->execute(['user_id' => $user['id']]);
     $summary['notifications'] = $statement->fetchAll();
-    $dayContext = $db->prepare('SELECT COALESCE(ot.name,"Tip nespecificat") operation_type,COUNT(*) total FROM operations o LEFT JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_date=:date AND o.status<>"deleted" GROUP BY COALESCE(ot.name,"Tip nespecificat") ORDER BY total DESC,operation_type');
+    $dayContext = $db->prepare('SELECT COALESCE(ot.name,"Tip nespecificat") operation_type,COUNT(*) total,SUM(o.display_order=0) unassigned FROM operations o LEFT JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_date=:date AND o.status NOT IN ("deleted","cancelled") GROUP BY COALESCE(ot.name,"Tip nespecificat") ORDER BY total DESC,operation_type');
     foreach ($summary['notifications'] as &$notification) {
         if (empty($notification['can_review']) || empty($notification['scheduled_date'])) continue;
         $dayContext->execute(['date'=>$notification['scheduled_date']]);
@@ -451,7 +451,7 @@ function renderApplication(array $config, array $user, array $permissions, strin
     $canSeeGuards = in_array('guards.view', $permissions, true);
     $canSeeProgOp = in_array('progop.view', $permissions, true);
     $canAdmin = $canAccessAdmin;
-    $canReviewExtra = in_array(strtolower((string)$user['username']), ['cucu.andrei', 'traian.maier'], true);
+    $canReviewExtra = ExtraApprovalPolicy::canReview($db, (int)$user['id'], (string)$user['username']);
     $initialGuardMonth = date('Y-m');
     $initialProgOpMonth = date('Y-m');
     $passwordError = $_SESSION['account_password_error'] ?? null;
@@ -538,10 +538,18 @@ function renderApplication(array $config, array $user, array $permissions, strin
                                 <div class="notification-empty">Nu ai notificari.</div>
                             <?php else: foreach ($summary['notifications'] as $notification): ?>
                                 <article class="notification-item<?= $notification['read_at'] ? '' : ' unread' ?>" data-notification-id="<?= (int) $notification['id'] ?>" data-actionable="<?= !empty($notification['can_review']) ? '1' : '0' ?>">
-                                    <i></i><div><strong><?= e($notification['title']) ?></strong><p><?= e($notification['message']) ?></p><time><?= e(date('d.m.Y H:i', strtotime((string) $notification['created_at']))) ?></time>
+                                    <i></i><div><strong><?= e($notification['title']) ?></strong><p><?= e($notification['message']) ?></p>
+                                    <?php if ($notification['notification_type'] === 'extra_approval_request' && empty($notification['can_review'])): ?><small class="notification-decision-status"><?= e(match (true) {
+                                        $notification['operation_status'] === 'deleted' => 'Operația a fost ștearsă; solicitarea nu mai poate fi aprobată.',
+                                        $notification['operation_status'] === 'cancelled' => 'Operația a fost anulată; solicitarea nu mai poate fi aprobată.',
+                                        str_starts_with((string)($notification['extra_reason'] ?? ''), '[[EXTRA_REJECTED]]') => 'Operația a fost deja refuzată.',
+                                        $notification['operation_status'] !== null => 'Operația a fost deja aprobată.',
+                                        default => 'Operația nu mai este disponibilă pentru aprobare.'
+                                    }) ?></small><?php endif; ?>
+                                    <time><?= e(date('d.m.Y H:i', strtotime((string) $notification['created_at']))) ?></time>
                                     <?php if ($canReviewExtra && !empty($notification['can_review'])): ?>
                                         <label class="approval-select"><input type="checkbox" data-select-extra="<?= (int)$notification['entity_id'] ?>"> Selectează pentru aprobare</label>
-                                        <div class="approval-context"><b><?= e($notification['operation_type'] ?: 'Tip nespecificat') ?> · <?= e($notification['doctor_name'] ?: 'Medic nespecificat') ?></b><span>Diagnostic: <?= e($notification['diagnostic'] ?: 'nespecificat') ?></span><span>În ziua respectivă: <?= (int)$notification['day_total'] ?> operații · <?= e(implode(', ', array_map(static fn(array $row): string => $row['operation_type'].' '.$row['total'], $notification['day_breakdown']))) ?></span><a href="?module=progop&date=<?= e($notification['scheduled_date']) ?>">Deschide programul din <?= e(date('d.m.Y', strtotime((string)$notification['scheduled_date']))) ?></a></div>
+                                        <div class="approval-context"><b><?= e($notification['operation_type'] ?: 'Tip nespecificat') ?> · <?= e($notification['doctor_name'] ?: 'Medic nespecificat') ?></b><span>Diagnostic: <?= e($notification['diagnostic'] ?: 'nespecificat') ?></span><span>În ziua respectivă: <?= (int)$notification['day_total'] ?> operații (inclusiv <?= array_sum(array_map(static fn(array $row): int => (int)$row['unassigned'], $notification['day_breakdown'])) ?> de repartizat) · <?= e(implode(', ', array_map(static fn(array $row): string => $row['operation_type'].' '.$row['total'], $notification['day_breakdown']))) ?></span><a href="?module=progop&date=<?= e($notification['scheduled_date']) ?>">Deschide programul din <?= e(date('d.m.Y', strtotime((string)$notification['scheduled_date']))) ?></a></div>
                                         <div class="notification-actions" data-extra-review="<?= (int)$notification['entity_id'] ?>"><button type="button" data-extra-approved="1">Aprobă</button><button type="button" class="reject" data-extra-approved="0">Nu aprobă</button></div>
                                     <?php endif; ?></div><button type="button" class="notification-delete" data-delete-notification aria-label="Șterge notificarea" title="Șterge notificarea"<?= (!$notification['read_at'] || !empty($notification['can_review'])) ? ' hidden' : '' ?>>×</button>
                                 </article>
