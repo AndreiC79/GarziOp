@@ -31,6 +31,7 @@ if (!$user || !in_array('progop.view', Auth::permissions($db, (int) $user['id'])
             </div>
             <div class="topbar-actions">
                 <button id="patientSearchBtn" class="secondary-btn">Cauta pacienta</button>
+                <button id="myOperationsBtn" class="secondary-btn">Operațiile mele</button>
                 <button id="scheduleOwnBtn" class="primary-btn">Adaugă programare</button>
                 <button id="residentStageBtn" class="secondary-btn" hidden>Stagiul meu</button>
                 <button id="unassignedBtn" class="secondary-btn" hidden>De repartizat</button>

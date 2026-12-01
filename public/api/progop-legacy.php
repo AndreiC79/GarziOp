@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-require __DIR__ . '/_bootstrap.php';
+require_once __DIR__ . '/_bootstrap.php';
+require_once dirname(__DIR__, 2) . '/app/OperationWarnings.php';
 apiRequirePermission('progop.view');
 
 try {
@@ -58,6 +59,8 @@ function handleLegacyGet(PDO $db): never
     }
     if ($action === 'export') generateLegacyExport($db, $_GET);
     if ($action === 'searchPatients') legacySearchPatients($db, (string)($_GET['q'] ?? ''));
+    if ($action === 'myOperations') legacyMyOperations($db);
+    if ($action === 'warningCounts') legacyWarningCounts($db, validDate((string)($_GET['date'] ?? '')));
     if ($action === 'unassignedOperations') legacyUnassignedOperations($db);
     legacyError('Actiune necunoscuta.');
 }
@@ -68,6 +71,25 @@ function legacyUnassignedOperations(PDO $db): never
     $rows=$db->query('SELECT o.id,o.scheduled_date,o.patient_name,o.diagnostic,o.custom_notes,o.created_at,o.is_extra,o.extra_reason,ot.name operation_type,p.display_name doctor_name FROM operations o LEFT JOIN operation_types ot ON ot.id=o.operation_type_id JOIN people p ON p.id=o.scheduled_doctor_id WHERE o.status<>"deleted" AND o.display_order=0 AND o.scheduled_date>=CURRENT_DATE() ORDER BY o.scheduled_date,o.created_at,o.id')->fetchAll();
     foreach($rows as &$row){$approval=legacyExtraApprovalMeta((bool)$row['is_extra'],(string)($row['extra_reason']??''));$row['approval_label']=$approval['label'];}unset($row);
     legacySuccess(['operations'=>$rows,'rooms'=>legacyRooms($db)]);
+}
+
+function legacyMyOperations(PDO $db): never
+{
+    global $apiUser;
+    $doctorId = (int)($apiUser['person_id'] ?? 0);
+    if ($doctorId <= 0) legacySuccess(['operations'=>[]]);
+    $query = $db->prepare('SELECT o.id,o.scheduled_date,o.patient_name,o.diagnostic,o.custom_notes,o.is_extra,o.extra_reason,o.status,o.created_at,o.display_order,r.name room_name,ot.name operation_type FROM operations o JOIN operation_rooms r ON r.id=o.room_id LEFT JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_doctor_id=:doctor AND o.status<>"deleted" AND o.scheduled_date>=CURRENT_DATE() ORDER BY o.scheduled_date,o.is_extra,o.created_at,o.id LIMIT 500');
+    $query->execute(['doctor'=>$doctorId]);
+    legacySuccess(['operations'=>$query->fetchAll()]);
+}
+
+function legacyWarningCounts(PDO $db, string $date): never
+{
+    $query = $db->prepare('SELECT ot.name,COUNT(*) total FROM operations o JOIN operation_types ot ON ot.id=o.operation_type_id WHERE o.scheduled_date=? AND o.status NOT IN ("deleted","cancelled") GROUP BY ot.name');
+    $query->execute([$date]);
+    $counts = ['cesarean'=>0,'major'=>0];
+    foreach ($query as $row) { $category=OperationWarnings::category((string)$row['name']); if ($category !== '') $counts[$category] += (int)$row['total']; }
+    legacySuccess(['counts'=>$counts,'limits'=>OperationWarnings::limits()]);
 }
 
 function legacySearchPatients(PDO $db, string $query): never

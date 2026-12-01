@@ -22,6 +22,16 @@
     const lineOptions = Array.from({ length: 8 }, (_, index) => `<option value="${index + 1}">${index + 1}</option>`).join("");
     Object.values(lineSelects).forEach((select) => { select.innerHTML = lineOptions; });
     el.guardLinesMonth.value = new Date().toISOString().slice(0, 7);
+    const warningForm = document.getElementById("operationWarningForm");
+    fetch("api/admin.php?action=operation_warning_limits", { cache: "no-store" }).then((response) => response.json()).then((result) => {
+        if (result.ok) { warningForm.elements.cesarean.value = result.limits?.cesarean ?? result.data?.limits?.cesarean ?? 10; warningForm.elements.major.value = result.limits?.major ?? result.data?.limits?.major ?? 5; }
+    }).catch(() => {});
+    warningForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const response = await fetch("api/admin.php", { method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf }, body: JSON.stringify({ action: "save_operation_warning_limits", cesarean: Number(warningForm.elements.cesarean.value), major: Number(warningForm.elements.major.value) }) });
+        const result = await response.json();
+        setStatus(result.ok ? "Pragurile au fost salvate." : result.message || "Salvarea a eșuat.", !result.ok);
+    });
     createAdminGroup(el.lineForm,"Configurare linii de garda","OG, ATI si NN");
     createAdminGroup(el.generatorCard,"Generare OG Linia 1","Ordine, draft si publicare");
     createAdminGroup(el.guardParticipationCard,"Participare la garzi","OG implicit; pregatit pentru ATI si NN");
@@ -29,7 +39,7 @@ createAdminGroup(el.list.closest(".admin-users-card"),"Personal, conturi si drep
 createAdminGroup(el.reportsCard,"Statistici si rapoarte","Lunar si anual, PDF si Excel");
     createAdminGroup(el.backupCard,"Versiuni si backup","Restaurare garzi si copii Program operator");
     createAdminGroup(el.auditCard,"Jurnal si conexiuni","Vizibil numai administratorilor");
-    createAdminGroup(el.apiAccess,"Acces API / AI","Tokenuri pe fiecare cont");
+    createAdminGroup(el.apiAccess,"Conexiuni MCP și backup","Revocare MCP; tokenuri tehnice avansate");
 
     el.lineForm.addEventListener("submit", saveLines);
     el.guardLinesMonth.addEventListener("change", load);

@@ -1183,3 +1183,19 @@ textarea {
 .resident-after-hours { display: flex !important; align-items: center; gap: 10px; padding: 13px 15px; border: 1px solid #e5b96f; border-radius: 14px; background: #fff8e9; color: #774d0d; font-weight: 800; }
 .resident-after-hours[hidden] { display: none !important; }
 .resident-after-hours input { width: 20px; height: 20px; flex: 0 0 auto; }
+
+.intervention-card { padding:12px; gap:7px; }
+.operation-details { border-top:1px solid #d6e2ed; padding-top:5px; }
+.operation-details summary { cursor:pointer; color:#246d83; font-size:12px; padding:6px 0; }
+.operation-details .intervention-actions { margin-top:8px; flex-wrap:wrap; }
+.intervention-card.my-intervention { border-left:5px solid #278272; background:#edf8f3; }
+.scheduling-person details summary { cursor:pointer; color:#246d83; font-size:12px; }
+.scheduling-person details small { display:block; white-space:normal; }
+.my-operations-list { gap: .55rem; }
+.my-operation-row { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(130px, 2fr) minmax(100px, 1.4fr) auto; align-items: center; gap: .65rem; padding: .7rem .85rem; border: 1px solid #d5e0e5; border-left: 6px solid #64869a; border-radius: 12px; background: #f7fafb; }
+.my-operation-row strong { color: #17364b; }
+.my-operation-row small { color: #57717e; }
+.my-operation-row.category-cesarean { border-left-color: #db7961; background: #fff3ef; }
+.my-operation-row.category-laparoscopy { border-left-color: #3b91a2; background: #eef9fa; }
+.my-operation-row.category-open { border-left-color: #b98a46; background: #fff8ec; }
+@media (max-width: 700px) { .my-operation-row { grid-template-columns: 1fr 1fr; } }

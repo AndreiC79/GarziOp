@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-require dirname(__DIR__, 2) . '/app/bootstrap.php';
+require_once dirname(__DIR__, 2) . '/app/bootstrap.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -113,6 +113,7 @@ function apiLogException(Throwable $error, string $context): void
 
 function apiInput(): array
 {
+    if (defined('INTERN_MCP_REQUEST')) return $GLOBALS['mcpInput'] ?? [];
     $input = json_decode((string) file_get_contents('php://input'), true);
     return is_array($input) ? $input : [];
 }
@@ -183,7 +184,7 @@ function apiAudit(PDO $db, string $action, string $entityType, ?int $entityId, m
 
 function apiBearerToken(): ?string
 {
-    $authorization = trim((string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''));
+    $authorization = trim((string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? ''));
     if ($authorization === '' && function_exists('getallheaders')) {
         $headers = getallheaders();
         $authorization = trim((string) ($headers['Authorization'] ?? $headers['authorization'] ?? ''));

@@ -87,6 +87,32 @@ document.addEventListener("DOMContentLoaded", () => {
             if (deleteReadNotifications && !notificationDrawer.querySelector('.notification-item:not(.unread)[data-actionable="0"]')) deleteReadNotifications.disabled = true;
         } catch (error) { button.disabled = false; window.alert(error.message); }
     });
+    const approveSelected = document.getElementById("approveSelectedExtra");
+    const updateSelected = () => { if (approveSelected) approveSelected.disabled = !notificationDrawer.querySelector('[data-select-extra]:checked'); };
+    notificationDrawer?.addEventListener("change", (event) => { if (event.target.matches('[data-select-extra]')) updateSelected(); });
+    const reviewExtra = async (id, approved, rejectionReason = "") => {
+        const response = await fetch("api/progop-legacy.php", {
+            method: "POST", headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
+            body: JSON.stringify({ action: "reviewExtraOperation", operationId: id, approved, rejectionReason })
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || "Decizia nu a putut fi salvată.");
+        const row = notificationDrawer.querySelector(`[data-extra-review="${id}"]`);
+        if (row) row.innerHTML = `<strong>${approved ? "Aprobată" : "Neaprobată"}</strong>`;
+        row?.closest('.notification-item')?.querySelector('[data-select-extra]')?.remove();
+        updateSelected();
+    };
+    approveSelected?.addEventListener("click", async () => {
+        const ids = [...notificationDrawer.querySelectorAll('[data-select-extra]:checked')].map((input) => Number(input.dataset.selectExtra));
+        if (!ids.length || !window.confirm(`Aprobi cele ${ids.length} operații EXTRA selectate?`)) return;
+        approveSelected.disabled = true;
+        let successful = 0;
+        for (const id of [...new Set(ids)]) {
+            try { await reviewExtra(id, true); successful++; }
+            catch (error) { window.alert(`Au fost aprobate ${successful}. Operația ${id}: ${error.message}`); break; }
+        }
+        updateSelected();
+    });
     document.querySelectorAll("[data-extra-review]").forEach((actions) => {
         actions.querySelectorAll("[data-extra-approved]").forEach((button) => button.addEventListener("click", async () => {
             const approved = button.dataset.extraApproved === "1";
@@ -99,15 +125,7 @@ document.addEventListener("DOMContentLoaded", () => {
             }
             actions.querySelectorAll("button").forEach((item) => { item.disabled = true; });
             try {
-                const response = await fetch("api/progop-legacy.php", {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
-                    body: JSON.stringify({ action: "reviewExtraOperation", operationId: Number(actions.dataset.extraReview), approved, rejectionReason })
-                });
-                const result = await response.json();
-                if (!response.ok || !result.success) throw new Error(result.message || "Decizia nu a putut fi salvata.");
-                actions.innerHTML = `<strong>${approved ? "Aprobata" : "Neaprobata"}</strong>`;
-                window.setTimeout(() => window.location.reload(), 500);
+                await reviewExtra(Number(actions.dataset.extraReview), approved, rejectionReason);
             } catch (error) {
                 actions.querySelectorAll("button").forEach((item) => { item.disabled = false; });
                 window.alert(error.message);

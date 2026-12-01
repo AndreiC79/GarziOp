@@ -95,6 +95,7 @@ function cacheElements() {
     elements.unassignedBtn = document.getElementById("unassignedBtn");
     elements.atiScheduleBtn = document.getElementById("atiScheduleBtn");
     elements.patientSearchBtn = document.getElementById("patientSearchBtn");
+    elements.myOperationsBtn = document.getElementById("myOperationsBtn");
     elements.reloadBtn = document.getElementById("reloadBtn");
     elements.backupBtn = document.getElementById("backupBtn");
     elements.manageTypesBtn = document.getElementById("manageTypesBtn");
@@ -133,6 +134,7 @@ function bindTopbarActions() {
     elements.unassignedBtn.addEventListener("click", openUnassignedOperationsModal);
     elements.atiScheduleBtn.addEventListener("click", openAtiScheduleModal);
     elements.patientSearchBtn.addEventListener("click", openPatientSearchModal);
+    elements.myOperationsBtn.addEventListener("click", openMyOperationsModal);
     elements.reloadBtn.addEventListener("click", async () => {
         state.months = {};
         state.guardsByDate = {};
@@ -505,7 +507,8 @@ function renderRooms() {
                 : "Nu există intervenții programate în această sală.";
             list.appendChild(empty);
         } else {
-            roomState.interventions.forEach((item, index) => {
+            [...roomState.interventions].sort((a,b) => Number(a.extra)-Number(b.extra) || comparePersonalPriority(a,b) || compareSchedulingChronology(a,b)).forEach((item) => {
+                const index = roomState.interventions.indexOf(item);
                 const interventionNode = interventionTemplate.content.cloneNode(true);
                 const article = interventionNode.querySelector(".intervention-card");
                 if (item.doctorId === state.capabilities.currentPersonId) {
@@ -535,6 +538,12 @@ function renderRooms() {
                 }
                 interventionNode.querySelector(".intervention-meta").innerHTML = metaItems.join("");
                 interventionNode.querySelector(".intervention-notes").textContent = buildNotesText(item);
+                const details = document.createElement("details");
+                details.className = "operation-details";
+                const summary = document.createElement("summary");
+                summary.textContent = "Detalii și acțiuni";
+                details.append(summary, interventionNode.querySelector(".intervention-diagnostic"), interventionNode.querySelector(".intervention-notes"), interventionNode.querySelector(".intervention-actions"));
+                article.appendChild(details);
 
                 const canEditItem = state.capabilities.canManageAll
                     || (state.capabilities.canEditOwn && item.createdBy === state.capabilities.currentUserId);
@@ -641,7 +650,7 @@ function renderSchedulingQueues(dayData) {
         sections.push(`
             <section class="scheduling-queue pending-queue">
                 <header><div><p class="eyebrow">În ordinea programării</p><h3>De repartizat pe săli</h3></div><strong>${pending.length}</strong></header>
-                <p class="queue-explanation">Prima programare introdusă are prioritate. Lista este ordonată după data și ora salvării.</p>
+                <p class="queue-explanation">Ordinea programării este păstrată. Operațiile tale sunt evidențiate separat și apar în „Operațiile mele”.</p>
                 <div class="scheduling-list">${pending.map((item, index) => schedulingQueueCard(item, index, false)).join("")}</div>
             </section>`);
     }
@@ -670,7 +679,7 @@ function schedulingQueueCard(item, index, isExtra) {
     return `
         <article class="scheduling-row${isExtra ? " is-extra" : ""}${isExtra && item.approvalState !== "approved" ? " approval-pending" : ""}${item.doctorId === state.capabilities.currentPersonId ? " my-intervention" : ""}">
             <span class="seniority-number">${index + 1}</span>
-            <div class="scheduling-person"><strong>${escapeHtml(item.patientName)}</strong><span>${escapeHtml(item.operationType || "Tip nespecificat")} · ${escapeHtml(item.doctor)}</span>${item.diagnostic ? `<small>Diagnostic: ${escapeHtml(item.diagnostic)}</small>` : ""}${item.customNotes ? `<small>Observații: ${escapeHtml(item.customNotes)}</small>` : ""}</div>
+            <div class="scheduling-person"><strong>${escapeHtml(item.patientName)}</strong><span>${escapeHtml(item.operationType || "Tip nespecificat")} · ${escapeHtml(item.doctor)}</span>${item.diagnostic || item.customNotes ? `<details><summary>Diagnostic și observații</summary><small>${escapeHtml(item.diagnostic || "")}</small><small>${escapeHtml(item.customNotes || "")}</small></details>` : ""}</div>
             <div class="scheduling-time"><span>Programată la</span><strong>${escapeHtml(formatDateTime(item.createdAt))}</strong></div>
             ${isExtra ? `<span class="extra-badge">${escapeHtml(item.approvalLabel || "EXTRA")}</span>${roomButtons}` : roomButtons}
             ${canEdit ? `<div class="queue-actions"><button type="button" class="ghost-btn" data-edit-request="${item.id}">Editează</button><button type="button" class="danger-btn" data-delete-request="${item.id}">Șterge</button></div>` : ""}
@@ -679,6 +688,44 @@ function schedulingQueueCard(item, index, isExtra) {
 
 function compareSchedulingChronology(left, right) {
     return String(left.createdAt).localeCompare(String(right.createdAt)) || Number(left.id) - Number(right.id);
+}
+
+function comparePersonalPriority(left, right) {
+    const personId = Number(state.capabilities.currentPersonId);
+    if (!personId) return 0;
+    return Number(Number(right.doctorId) === personId) - Number(Number(left.doctorId) === personId);
+}
+
+async function openMyOperationsModal() {
+    const modal = createModal({ title: "Operațiile mele", subtitle: "Programările viitoare, în ordinea datei și a momentului introducerii." });
+    modal.body.innerHTML = '<div class="modal-stack">Se încarcă...</div>';
+    try {
+        const response = await fetch(`${API_URL}?action=myOperations`, { cache: "no-store" });
+        const result = await response.json();
+        if (!response.ok || !result.success) throw new Error(result.message || "Lista nu a putut fi încărcată.");
+        const rows = result.data.operations;
+        modal.body.innerHTML = `<div class="modal-stack my-operations-list">${rows.length ? rows.map((row) => `<article class="my-operation-row ${operationCategoryClass(row.operation_type)}"><time>${escapeHtml(formatFriendlyDate(row.scheduled_date))}</time><strong>${escapeHtml(row.patient_name)}</strong><span>${escapeHtml(row.operation_type || "Tip nespecificat")}</span><small>${escapeHtml(Number(row.is_extra) ? "EXTRA" : Number(row.display_order) ? row.room_name : "De repartizat")}</small></article>`).join("") : "Nu ai operații viitoare programate."}<div class="modal-actions"><button type="button" class="ghost-btn" data-close-modal>Închide</button></div></div>`;
+    } catch (error) { modal.body.textContent = error.message; }
+}
+
+function operationCategoryClass(type) {
+    const name = String(type || "").toLocaleLowerCase("ro");
+    if (name.includes("cezarian")) return "category-cesarean";
+    if (name.includes("laparo")) return "category-laparoscopy";
+    if (name.includes("deschis")) return "category-open";
+    return "category-other";
+}
+
+async function confirmOperationCapacity(date, type, previousType = "") {
+    const category = operationCategoryClass(type);
+    const key = category === "category-cesarean" ? "cesarean" : ["category-laparoscopy", "category-open"].includes(category) ? "major" : "";
+    if (!key) return true;
+    const response = await fetch(`${API_URL}?action=warningCounts&date=${encodeURIComponent(date)}`, { cache: "no-store" });
+    const result = await response.json();
+    if (!response.ok || !result.success) throw new Error(result.message || "Nu am putut verifica încărcarea zilei.");
+    const current = Number(result.data.counts[key] || 0) - (previousType && operationCategoryClass(previousType) === category ? 1 : 0);
+    const limit = Number(result.data.limits[key]);
+    return current < limit || window.confirm(`Atenție: sunt deja ${current} ${key === "cesarean" ? "cezariene" : "operații mari"} programate pe ${formatFriendlyDate(date)} (prag ${limit}). Continui programarea?`);
 }
 
 function openPatientSearchModal() {
@@ -839,6 +886,16 @@ function openSurgeryRequestModal(item = null) {
             return;
         }
         try {
+            const category = operationCategoryClass(payload.intervention.operationType);
+            const key = category === "category-cesarean" ? "cesarean" : ["category-laparoscopy", "category-open"].includes(category) ? "major" : "";
+            if (key) {
+                const warningResponse = await fetch(`${API_URL}?action=warningCounts&date=${encodeURIComponent(date)}`, { cache: "no-store" });
+                const warning = await warningResponse.json();
+                if (!warningResponse.ok || !warning.success) throw new Error(warning.message || "Nu am putut verifica încărcarea zilei.");
+                const current = Number(warning.data.counts[key] || 0) - (isEdit && item?.operationType && operationCategoryClass(item.operationType) === category && state.selectedDate === date ? 1 : 0);
+                const limit = Number(warning.data.limits[key]);
+                if (current >= limit && !window.confirm(`Atenție: sunt deja ${current} ${key === "cesarean" ? "cezariene" : "operații mari"} programate pe ${formatFriendlyDate(date)} (prag ${limit}). Continui programarea?`)) return;
+            }
             const result = await apiMutation(
                 isEdit ? "editSurgeryRequest" : "addSurgeryRequest",
                 payload,
@@ -1023,6 +1080,7 @@ function openInterventionModal({ mode, roomName, interventionId = null }) {
             return;
         }
 
+        if (!await confirmOperationCapacity(state.selectedDate, payload.operationType, isEdit ? intervention?.operationType : "")) return;
         if (isEdit) {
             await apiMutation("editIntervention", {
                 date: state.selectedDate,

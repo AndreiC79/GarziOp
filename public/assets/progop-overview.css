@@ -546,3 +546,8 @@ h1 { font-size: clamp(28px, 4vw, 40px); margin-bottom: 8px; }
     .overview-modal-actions { flex-direction: column-reverse; }
     .overview-modal-actions button { width: 100%; }
 }
+.intervention-mini.overview-own-operation { background: #edf8ef; border: 2px solid #328358; box-shadow: inset 5px 0 #328358; }
+body:not(.operating-room-dashboard) .intervention-mini .operation-time-row,
+body:not(.operating-room-dashboard) .intervention-mini .intervention-submeta,
+body:not(.operating-room-dashboard) .intervention-mini .operation-facts span:nth-child(n+3) { display: none; }
+body:not(.operating-room-dashboard) .intervention-mini { padding: .65rem .8rem; }

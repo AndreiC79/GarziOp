@@ -1,0 +1,20 @@
+ACTUALIZARE CUMULATIVA V7.14.0 - 01.12.2026
+
+1. Faceti o copie de siguranta a fisierelor si bazei de date de pe site inainte de actualizare.
+2. Dezarhivati local. Incarcati prin FTP continutul directoarelor app si public peste directoarele corespunzatoare din instalarea existenta. Incarcati si storage/security/.htaccess. Nu incarcati directorul-pachet ca subdirector nou al aplicatiei.
+3. NU suprascrieti config/config.php, storage/config, storage/security/mcp-oauth.json, storage/backups, storage/imports, storage/exports, storage/reports sau baza de date existenta. Aceste date nu sunt incluse in pachet.
+4. Nu rulati schema.sql si nu importati SQL. Aceasta versiune nu modifica structura bazei de date. Conturile si datele din laboratorul local (test.admin, test.medic, pacientele TEST) NU sunt incluse.
+5. Verificati in interfata versiunea V7.14.0. Testati programatorul, overview-ul, aprobarea EXTRA si Administrare > Praguri avertizare operatii. Pragurile implicite sunt 10 cezariene si 5 operatii mari. La prima salvare se creeaza storage/config/operation_warning_limits.json; PHP trebuie sa poata scrie in storage/config.
+
+CONEXIUNEA MCP (OPTIONALA, DE CONFIGURAT PE SERVER)
+
+- Site-ul trebuie sa fie accesibil prin HTTPS. Administratorul tehnic adauga in array-ul principal din config/config.php:
+  'mcp' => ['public_url' => 'https://DOMENIU/CALEA-EXACTA-CATRE-PUBLIC'],
+- Valoarea public_url nu se termina cu slash si trebuie sa corespunda exact directorului unde este accesibil mcp.php. Fisierul config/config.php NU este inclus in arhiva.
+- Directorul storage/security trebuie sa fie inaccesibil HTTP si scriibil de PHP. Protejarea cu .htaccess functioneaza doar daca serverul Apache permite AllowOverride; daca nu, blocati directorul in configuratia serverului. Nu expuneti niciodata mcp-oauth.json prin FTP public sau web.
+- Activati din Administrare > Personal si acces > Cont si drepturi nivelul MCP doar pentru conturile autorizate. Conectarea foloseste utilizatorul si parola platformei, acord explicit, cod PKCE si tokenuri revocabile. Jurnalizarea ramane activa.
+- Pentru ChatGPT, adresa serverului este https://DOMENIU/CALEA-EXACTA-CATRE-PUBLIC/mcp.php. Conectorul MCP personalizat se configureaza in ChatGPT web, daca planul/permisiunile contului permit; nu este disponibil in aplicatia mobila ChatGPT in prezent. Nu se introduc parola sau tokenuri in campul URL.
+- Pentru montare intr-un subdirector, administratorul tehnic verifica rutarea metadatelor OAuth /.well-known conform docs/MCP_SETUP.md. Testati mai intai cu un cont cu acces doar citire. Conectarea efectiva la ChatGPT/Claude nu a putut fi verificata doar pe localhost.
+- Accesul API vechi ramane disponibil pentru backupurile existente; tokenurile manuale nu sunt credentialele conectorului MCP.
+
+Pachetul este cumulativ peste o instalare existenta; include schimbarile de la V7.13.4 la V7.14.0. Nu contine date sau migrari SQL. Daca instalarea online este mai veche, testati intr-o copie/staging inainte de inlocuire.

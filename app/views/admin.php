@@ -1,4 +1,21 @@
 <section class="admin-module" id="adminApp">
+    <details class="admin-settings-card admin-info-panel"><summary>Conectare ChatGPT / Claude (MCP)</summary>
+        <div class="admin-info-content">
+            <p>Conectarea se face prin URL-ul MCP și autentificare OAuth, cu utilizatorul și parola platformei. Nu introduce parola într-un plugin necunoscut.</p>
+            <p><strong>URL local de test:</strong> <code><?= e((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . rtrim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/mcp.php') ?></code></p>
+            <p>După publicare este necesară adresa HTTPS reală și configurarea serverului. Pe fiecare cont, în „Cont și drepturi”, stabilești accesul MCP: Fără acces, Citire, Programare sau Complet. Drepturile existente ale contului rămân limita finală.</p>
+            <p>Conexiunile MCP active pot fi revocate mai jos, în lista de tokenuri tehnice. Nivelul „Fără acces” oprește imediat toate conexiunile contului.</p>
+            <p><strong>Important:</strong> integrarea MCP personalizată în ChatGPT se configurează pe web; disponibilitatea pe telefon depinde de suportul oferit de ChatGPT, nu de acest panou.</p>
+        </div>
+    </details>
+    <details class="admin-settings-card admin-info-panel"><summary>Praguri avertizare operații</summary>
+        <div class="admin-info-content"><p>Avertisment informativ la programare, fără blocarea salvării. Se numără toate sălile din ziua respectivă.</p></div>
+        <form id="operationWarningForm" class="admin-warning-form">
+            <label>Cezariene pe zi<input type="number" name="cesarean" min="1" max="100" value="10" required></label>
+            <label>Operații mari (deschise și laparoscopii) pe zi<input type="number" name="major" min="1" max="100" value="5" required></label>
+            <button type="submit" class="primary-button">Salvează pragurile</button>
+        </form>
+    </details>
     <div class="admin-intro">
         <div><span class="eyebrow">Configurare garzi</span><h2>Linii pe specialitate</h2><p>Stabileste cate linii sunt deschise permanent in fiecare luna. O singura linie suplimentara se poate deschide automat.</p></div>
         <span class="admin-save-status" id="adminSaveStatus">Se incarca...</span>
@@ -110,7 +127,7 @@
                 <label class="full">Preset cont<select id="adminAccountPreset"><option value="custom">Personalizat</option><option value="platform_admin">Administrator platforma</option><option value="super_admin">Superuser</option><option value="operating_room_dashboard">Dashboard sală de operații</option><option value="doctor_admin">Medic administrator</option><option value="doctor_standard">Medic standard</option><option value="doctor_resident">Medic rezident</option><option value="doctor_ati">Medic ATI</option><option value="doctor_nn">Medic NN</option><option value="guards_admin">Administrator garzi</option><option value="assistant_editor">Asistenta - modificare Program operator</option><option value="assistant_viewer">Doar vizualizare si tiparire</option></select><small>Contul Dashboard afișează panoul tactil al blocului operator și poate fi folosit simultan pe mai multe ecrane.</small></label>
                 <label class="full">Username<input id="adminUsername" required pattern="[a-z0-9._-]{3,100}"></label>
                 <label>Stare<select id="adminUserStatus"><option value="active">Activ</option><option value="inactive">Inactiv</option><option value="locked">Blocat</option></select></label>
-                <label>Acces API / token<select id="adminUserApiAccess"><option value="none">Fara acces API</option><option value="read">Doar citire</option><option value="schedule">Citire si programare operatii</option><option value="full">Conform tuturor drepturilor contului</option></select><small>Nu creeaza automat un token; stabileste doar limita maxima permisa contului.</small></label>
+                <label>Acces MCP (ChatGPT / Claude)<select id="adminUserApiAccess"><option value="none">Fără acces</option><option value="read">Doar citire</option><option value="schedule">Citire și programare operații</option><option value="full">Conform drepturilor contului</option></select><small>Se aplică și conectărilor tehnice existente. Nu acordă drepturi peste rolul contului.</small></label>
                 <label>Parola temporara<input type="text" id="adminTemporaryPassword" minlength="12" placeholder="Se genereaza automat"></label>
                 <details class="full admin-advanced-rights"><summary>Drepturi avansate si explicatii</summary><fieldset><legend>Roluri</legend><div class="admin-role-options" id="adminRoleOptions"></div></fieldset></details>
                 <div class="drawer-actions full"><button type="button" class="ghost-button" id="adminResetPassword">Reseteaza parola</button><button type="submit" class="primary-button">Salveaza contul</button></div>
@@ -188,7 +205,7 @@
 
     <section class="admin-users-card api-access-card" id="adminApiAccess">
         <header class="admin-users-header">
-            <div><span class="eyebrow">Integrare securizata</span><h3>Acces API / AI</h3><p>Creeaza tokenuri limitate pentru ChatGPT sau alte servicii. Tokenul este afisat o singura data si fiecare apel este logat.</p></div>
+            <div><span class="eyebrow">Administrare conexiuni</span><h3>Tokenuri tehnice și conexiuni MCP</h3><p>Conexiunile MCP apar aici pentru revocare. Generarea manuală de tokenuri rămâne doar pentru backup și integrări tehnice existente, nu pentru conectarea ChatGPT.</p></div>
         </header>
         <div class="api-base-url"><span>Adresa API dupa deploy</span><code id="adminApiBaseUrl"></code></div>
         <form id="adminApiTokenForm" class="admin-form-grid">

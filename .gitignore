@@ -9,6 +9,8 @@
 !/storage/exports/.gitkeep
 /storage/security/*
 !/storage/security/.gitkeep
+!/storage/security/.htaccess
+/storage/config/operation_warning_limits.json
 /storage/recovery-request.json
 /storage/config/dashboard_operation_state.json
 /storage/config/ati_room_assignments.json

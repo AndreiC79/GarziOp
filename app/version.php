@@ -3,11 +3,17 @@
 declare(strict_types=1);
 
 const APP_RELEASE = [
-    'version' => '2026.10.21.7.13.4',
-    'release' => 'FTP V7.13.4',
-    'released_at' => '2026-10-21',
-    'summary' => 'V7.13.4 stabilizeaza layoutul clinic si adauga evidentierea interactiva a operatiilor.',
+    'version' => '2026.12.01.7.14.0',
+    'release' => 'V7.14.0',
+    'released_at' => '2026-12-01',
+    'summary' => 'Conectare MCP securizata, programator compact si aprobari EXTRA multiple.',
     'changes' => [
+        'Aprobarea mai multor operatii EXTRA selectate se face fara inchiderea listei de notificari.',
+        'Lista Operatiile mele este ordonata dupa data si marcata pe categorii; overview evidentiaza operatiile proprii.',
+        'Avertismente configurabile la 10 cezariene sau 5 operatii mari pe zi, fara modificari SQL.',
+        'Administrarea conexiunilor MCP are drepturi per cont si tokenuri revocabile; interfata de administrare a fost compactata.',
+        'Conectare MCP cu OAuth, PKCE, acord explicit si drepturi API individuale; fara migrare SQL.',
+        'Operatiile medicului logat apar primele doar in vederea personala, cu detalii expandabile.',
         'Panoul clinic ramane compact dupa mutarea operatiilor intre sali si nu afiseaza ora estimata.',
         'Statusul este un singur buton rosu Neefectuata sau verde Efectuata, cu schimbare directa in ambele sensuri.',
         'Click pe un tip de interventie din antet evidentiaza toate operatiile de acel tip.',

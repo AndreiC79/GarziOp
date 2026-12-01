@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 require __DIR__ . '/_bootstrap.php';
 require_once dirname(__DIR__, 2) . '/app/Statistics.php';
+require_once dirname(__DIR__, 2) . '/app/OperationWarnings.php';
 apiRequirePlatformAdministrator();
 apiRequirePermission('guards.manage_people', 'guards.generate', 'guards.publish', 'admin.permissions', 'admin.users');
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
+    if (($_GET['action'] ?? '') === 'operation_warning_limits') apiSuccess(['limits'=>OperationWarnings::limits()]);
     loadAdminConfiguration($db);
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -18,6 +20,7 @@ apiVerifyCsrf();
 $input = apiInput();
 match ((string) ($input['action'] ?? '')) {
     'save_guard_line_configuration' => saveGuardLineConfiguration($db, $input),
+    'save_operation_warning_limits' => saveOperationWarningLimits($db, $input),
     'save_og_rotation' => saveOgRotation($db, $input),
     'generate_og_line1' => generateOgLine1($db, $input),
     'publish_og_line1' => publishOgLine1($db, $input),
@@ -35,6 +38,17 @@ match ((string) ($input['action'] ?? '')) {
     'delete_api_token' => deleteApiToken($db, $input),
     default => apiError('Actiune necunoscuta.'),
 };
+
+function saveOperationWarningLimits(PDO $db, array $input): never
+{
+    apiRequirePermission('admin.permissions');
+    $before = OperationWarnings::limits();
+    try { OperationWarnings::save((int)($input['cesarean'] ?? 0), (int)($input['major'] ?? 0)); }
+    catch (DomainException $error) { apiError($error->getMessage(), 422); }
+    $after = OperationWarnings::limits();
+    apiAudit($db, 'progop.warning_limits_updated', 'configuration', null, $before, $after);
+    apiSuccess(['limits'=>$after]);
+}
 
 function loadAdminConfiguration(PDO $db): never
 {
